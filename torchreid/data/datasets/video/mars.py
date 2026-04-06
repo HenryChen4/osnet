@@ -19,7 +19,7 @@ class Mars(VideoDataset):
         - tracklets: 8298 (train) + 1980 (query) + 9330 (gallery).
         - cameras: 6.
     """
-    dataset_dir = 'mars'
+    dataset_dir = 'MARS'
     dataset_url = None
 
     def __init__(self, root='', **kwargs):
