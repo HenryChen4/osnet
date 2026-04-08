@@ -420,7 +420,7 @@ class OSNet(nn.Module):
         return x
 
     def forward(self, x, return_featuremaps=False):
-        x = self.featuremaps(x)
+        x = self.featuremaps(x)        
         if return_featuremaps:
             return x
         v = self.global_avgpool(x)
@@ -438,7 +438,8 @@ class OSNet(nn.Module):
             raise KeyError("Unsupported loss: {}".format(self.loss))
 
 
-def init_pretrained_weights(model, key=''):
+def init_pretrained_weights(model, 
+                            key=''):
     """Initializes model with pretrained weights.
     
     Layers that don't match with pretrained layers in name or size are kept unchanged.
@@ -515,6 +516,71 @@ def init_pretrained_weights(model, key=''):
                 format(discarded_layers)
             )
 
+
+# TODO: HENRY'S CHANGES
+def init_local_ckpt(model,
+                    ckpt_path):
+    "return model with local checkpoint"
+    
+    import os
+    from collections import OrderedDict
+
+    if os.path.exists(ckpt_path):
+        state_dict = torch.load(ckpt_path)
+        model_dict = model.state_dict()
+        new_state_dict = OrderedDict()
+        matched_layers, discarded_layers = [], [] 
+
+        for k, v in state_dict.items():
+            if k.startswith('module.'):
+                k = k[7:] # discard module.
+
+            if k in model_dict and model_dict[k].size() == v.size():
+                new_state_dict[k] = v
+                matched_layers.append(k)
+            else:
+                discarded_layers.append(k)
+
+        model_dict.update(new_state_dict)
+        model.load_state_dict(model_dict)
+
+        print(f"Discard layers: {discarded_layers}")
+
+        return model
+    
+    return None
+
+def prep_img_paths(img_paths,
+                    img_size=(256, 128),
+                    pixel_mean=[0.485, 0.456, 0.406],
+                    pixel_std=[0.229, 0.224, 0.225],
+                    pixel_norm=True,
+                    device_name="cuda"):
+    """
+    return image tensors on GPU
+    """
+    
+    import torchvision.transforms as T
+    from PIL import Image
+
+    transforms = []
+    transforms += [T.Resize(img_size)]
+    transforms += [T.ToTensor()]
+    if pixel_norm:
+        transforms += [T.Normalize(mean=pixel_mean, std=pixel_std)]
+    preprocess = T.Compose(transforms)
+
+    device = torch.device(device_name)
+    images = []
+    for element in img_paths:
+        image = Image.open(element).convert('RGB')
+        image = preprocess(image)
+        images.append(image)
+    
+    images = torch.stack(images, dim=0)
+    images = images.to(device)
+
+    return images
 
 ##########
 # Instantiation
